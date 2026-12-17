@@ -1,0 +1,18 @@
+# cargo-deny: уязвимости зависимостей (RustSec) и запрещённые крейты.
+#
+# Исключение из advisories добавлять только с согласия владельца проекта и с
+# причиной, почему уязвимость нас не касается, — не чтобы «позеленить» проверку.
+
+[advisories]
+ignore = []
+
+[bans]
+# Две версии одного крейта в дереве — норма для транзитивных зависимостей (у GPUI их много).
+multiple-versions = "allow"
+# TLS — только rustls: OpenSSL тянет системную библиотеку и ломает сборку под wasm и кросс-сборку.
+deny = [
+    { crate = "openssl", reason = "TLS только через rustls" },
+    { crate = "openssl-sys", reason = "TLS только через rustls" },
+    { crate = "openssl-src", reason = "TLS только через rustls" },
+    { crate = "native-tls", reason = "TLS только через rustls" },
+]

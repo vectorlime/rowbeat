@@ -1,0 +1,120 @@
+# Licenses that dependencies may have; anything else stops the generation.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+ignore-dev-dependencies = true
+# Rowbeat itself is not a third party.
+private = { ignore = true }
+
+# The crates below are published without the text of their license, so it is taken from their
+# repository at the commit of the release. A changed file stops the clarification, and the
+# generation warns about it.
+
+[accesskit.clarify]
+license = "MIT OR Apache-2.0"
+[[accesskit.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+
+[accesskit_consumer.clarify]
+license = "MIT OR Apache-2.0"
+[[accesskit_consumer.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+
+[accesskit_macos.clarify]
+license = "MIT OR Apache-2.0"
+[[accesskit_macos.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+
+[lyon_geom.clarify]
+license = "MIT OR Apache-2.0"
+[[lyon_geom.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+
+[lyon_path.clarify]
+license = "MIT OR Apache-2.0"
+[[lyon_path.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+
+[objc-sys.clarify]
+license = "MIT"
+[[objc-sys.clarify.git]]
+path = "LICENSE.txt"
+license = "MIT"
+checksum = "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5"
+
+[pathfinder_geometry.clarify]
+license = "MIT OR Apache-2.0"
+# Published from a commit that never reached the repository; the license file is the same.
+override-git-commit = "c1baff34ca00e0fa77d9f5ca015dbbdc0b5268c0"
+[[pathfinder_geometry.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720"
+
+[pathfinder_simd.clarify]
+license = "MIT OR Apache-2.0"
+[[pathfinder_simd.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720"
+
+[profiling.clarify]
+license = "MIT OR Apache-2.0"
+[[profiling.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333"
+
+[profiling-procmacros.clarify]
+license = "MIT OR Apache-2.0"
+[[profiling-procmacros.clarify.git]]
+path = "LICENSE-MIT"
+license = "MIT"
+checksum = "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333"
+
+[svg_fmt.clarify]
+license = "MIT OR Apache-2.0"
+[[svg_fmt.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "7e98bed7f100747aaae7d82ab94fbe6b76fd6b84b09a3aaa413bff8196d0fbb1"
+
+[taffy.clarify]
+license = "MIT"
+[[taffy.clarify.git]]
+path = "LICENSE"
+license = "MIT"
+checksum = "f97daf1a0124413dccf399a4e6626b4b74acd05282f80b6d64ac82225650b77a"
+
+# These two carry their license, but in a form the scanner does not recognise.
+[exr.clarify]
+license = "BSD-3-Clause"
+[[exr.clarify.files]]
+path = "LICENSE.md"
+checksum = "97e4d3aa7a9e8ac31979c16ca8bb2b628a9cb72c3362185ad2bf4ad77f43551f"
+
+[libm.clarify]
+license = "MIT"
+[[libm.clarify.files]]
+path = "LICENSE.txt"
+start = "Permission is hereby"
+end = """DEALINGS IN THE
+SOFTWARE."""
+checksum = "21a2121221d2a35df2d8d333d00a61ed240446b6107092741ff996941acdc919"
