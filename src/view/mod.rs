@@ -1362,8 +1362,15 @@ mod tests {
             rowbeat.editor.undo();
             assert!(!rowbeat.editor.is_dirty());
         });
-        cx.simulate_keystrokes("escape");
-        view.read_with(cx, |rowbeat, _| assert!(rowbeat.generator.is_none()));
+        view.update(cx, |rowbeat, _| rowbeat.start_typing(Field::SampleName));
+        cx.simulate_input("boom");
+        cx.simulate_keystrokes("enter");
+        let done = bounds(cx, "done").center();
+        cx.simulate_click(done, Modifiers::default());
+        view.read_with(cx, |rowbeat, _| {
+            assert!(rowbeat.generator.is_none());
+            assert_eq!(rowbeat.editor.current_sample().name, "boom");
+        });
     }
 
     #[gpui::test]

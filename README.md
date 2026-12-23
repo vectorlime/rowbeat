@@ -35,10 +35,11 @@ or IT opened for editing is saved as `.rowbeat` under a new name. For other trac
 
 ## Sound generator
 
-The "Generator" button under the samples makes the chosen sample from a few settings: a wave, pitch, a pitch bend at
+The "Generator" button under the samples makes the chosen sample, empty or not, from a few settings; the panel
+shows which one and has its name. Settings: a wave, pitch, a pitch bend at
 the start, noise, attack, decay and hold (zero plays once, like drums). Start from a preset — kick, snare, hi-hat,
 tom, bass, pluck, lead, pad — and move the sliders; the sound plays when a slider is let go. Every change is undone
-with `Cmd+Z`. Drums, basses and synthesizer sounds come out well; real instruments such as a piano or a voice cannot
+with `Cmd+Z`; "Done" closes the panel. Drums, basses and synthesizer sounds come out well; real instruments such as a piano or a voice cannot
 be made this way.
 
 At the bottom of the panel a sound can be described in words: Claude Code picks the settings (the same access as for

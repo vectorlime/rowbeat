@@ -127,7 +127,7 @@ impl Rowbeat {
     }
 
     /// A value that turns into a line of text to type over when clicked.
-    fn field(&self, field: Field, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn field(&self, field: Field, cx: &Context<Self>) -> impl IntoElement + use<> {
         let typing = self.typing.as_ref().filter(|typing| typing.field == field);
         let value = typing.map_or_else(
             || self.editor.field(field),

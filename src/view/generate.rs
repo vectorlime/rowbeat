@@ -12,9 +12,10 @@ use gpui::{
 
 use super::Rowbeat;
 use super::icon::Icon;
-use super::panels::{KNOB, paint_slider, sample_label};
+use super::panels::{KNOB, paint_slider};
 use super::style::{self, Face, button, heading};
 use crate::composer::{ComposerError, Design, Job, Request};
+use crate::editor::Field;
 use crate::module::{Note, Sound};
 use crate::player::Command;
 use crate::synth::{Preset, Setting, Synth, Wave};
@@ -275,6 +276,7 @@ impl Rowbeat {
         let module = self.editor.module();
         let sample = self.editor.current_sample();
         let synth = self.current_synth();
+        let has_instruments = !module.instruments.is_empty();
         let waves = Wave::ALL.into_iter().map(|wave| {
             let shape = wave.shape();
             button(
@@ -317,16 +319,19 @@ impl Rowbeat {
                     .flex()
                     .items_center()
                     .child(heading(t(Text::Generator)).flex_1())
-                    .child(button(
-                        "close",
-                        Face::icon_only(Icon::Close, t(Text::Close)),
-                        false,
-                        cx,
-                        |this, _, _, cx| {
-                            this.generator = None;
-                            cx.notify();
-                        },
-                    )),
+                    .child(
+                        button(
+                            "done",
+                            Face::new(Icon::Take, t(Text::Done)),
+                            false,
+                            cx,
+                            |this, _, _, cx| {
+                                this.generator = None;
+                                cx.notify();
+                            },
+                        )
+                        .debug_selector(|| "done".to_owned()),
+                    ),
             )
             .child(
                 div()
@@ -337,12 +342,14 @@ impl Rowbeat {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(
-                        div()
-                            .font_family(style::MONO)
-                            .text_size(px(12.0))
-                            .child(sample_label(module, self.editor.sound())),
-                    )
+                    .child(div().text_color(style::accent()).child(text::writes_into(
+                        &text::sound_number(self.editor.sound().index + 1, module.kind),
+                        has_instruments,
+                    )))
+                    .when(has_instruments, |panel| {
+                        panel.child(self.field(Field::InstrumentName, cx))
+                    })
+                    .child(self.field(Field::SampleName, cx))
                     .child(div().flex().flex_wrap().gap_1().children(waves))
                     .child(div().flex().flex_wrap().gap_1().children(presets))
                     .children(sliders)

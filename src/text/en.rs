@@ -87,6 +87,7 @@ pub fn t(text: Text) -> &'static str {
         Text::SoundHint => "Describe the sound: a dull kick, a bright bass",
         Text::Invent => "Make",
         Text::Inventing => "Making…",
+        Text::Done => "Done",
     }
 }
 
@@ -138,6 +139,14 @@ pub fn setting(setting: Setting) -> &'static str {
 
 pub fn milliseconds(value: i32) -> SharedString {
     format!("{value} ms").into()
+}
+
+pub fn writes_into(number: &str, instrument: bool) -> String {
+    if instrument {
+        format!("The sound goes into instrument {number}")
+    } else {
+        format!("The sound goes into sample {number}")
+    }
 }
 
 pub fn exported(name: &str) -> String {

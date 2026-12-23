@@ -155,6 +155,7 @@ pub enum Text {
     SoundHint,
     Invent,
     Inventing,
+    Done,
 }
 
 /// Calls the function of the same name in the module of the current language.
@@ -194,6 +195,11 @@ pub fn setting_value(setting: Setting, value: i32) -> SharedString {
         Unit::Percent => format!("{value}%").into(),
         Unit::Milliseconds => localized!(milliseconds(value)),
     }
+}
+
+/// Which slot the generator fills: `number` as the sample column shows it.
+pub fn writes_into(number: &str, instrument: bool) -> String {
+    localized!(writes_into(number, instrument))
 }
 
 /// Where the song for other trackers went.

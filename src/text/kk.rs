@@ -87,6 +87,7 @@ pub fn t(text: Text) -> &'static str {
         Text::SoundHint => "Дыбысты сипаттаңыз: тұйық барабан, ашық бас",
         Text::Invent => "Таңдау",
         Text::Inventing => "Таңдап жатырмын…",
+        Text::Done => "Дайын",
     }
 }
 
@@ -138,6 +139,14 @@ pub fn setting(setting: Setting) -> &'static str {
 
 pub fn milliseconds(value: i32) -> SharedString {
     format!("{value} мс").into()
+}
+
+pub fn writes_into(number: &str, instrument: bool) -> String {
+    if instrument {
+        format!("Дыбыс {number} аспабына жазылады")
+    } else {
+        format!("Дыбыс {number} сэмплына жазылады")
+    }
 }
 
 pub fn exported(name: &str) -> String {
