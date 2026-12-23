@@ -1,6 +1,6 @@
 [package]
 name = "rowbeat"
-version = "0.15.1"
+version = "0.16.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -13,6 +13,7 @@ gpui_platform = { version = "0.3.0", features = ["font-kit", "runtime_shaders"] 
 log = "0.4.35"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+symphonia = { version = "0.6.1", default-features = false, features = ["wav", "pcm", "adpcm", "mp3", "ogg", "vorbis"] }
 sys-locale = "0.3.2"
 thiserror = "2.0.21"
 

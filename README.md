@@ -28,8 +28,13 @@ or IT opened for editing is saved as `.rowbeat` under a new name. For other trac
 ## Getting started
 
 1. Pick a sample on the right and press a button with a waveform. The wave can be edited with the mouse.
-   Drums, bass, a string and other ready-made sounds are under "Sounds", samples from other songs — under
-   "From a song…". In both lists a click plays the sound.
+   Drums, bass, a string and other ready-made sounds are under "Sounds". "From a file…" takes a WAV, MP3 or OGG
+   straight into the chosen sample, or lists the samples of another song. In both lists a click plays the sound.
+
+   A sound file becomes a plain sample: stereo is mixed to mono, it plays at its own pitch on C-2 (C-4 in XM and
+   S3M, C-5 in IT). In a MOD it turns 8-bit and a long one loses quality to fit 128 KB; XM, S3M and IT keep it
+   16-bit, and the song grows like a WAV would. Only the first ~95 seconds at 44.1 kHz are taken. Songs without
+   such sounds are not affected.
 2. Put the cursor into the pattern and play on the keyboard.
 3. Space plays from the cursor, again — stops.
 

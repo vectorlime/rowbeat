@@ -1,7 +1,8 @@
 # Rowbeat — a tracker music editor
 
 A desktop application (Rust · GPUI 0.3 · cpal). Opens MOD, XM, S3M and IT, saves its own `.rowbeat` and exports to
-the song's tracker format, by the user's decision. There is no WAV reading or writing, by the user's decision.
+the song's tracker format, by the user's decision. WAV, MP3 and Ogg Vorbis are read into a sample
+(`src/recording.rs`); nothing is written to them.
 
 Run: `cargo run` or `cargo run -- song.mod`. Checks: `cargo clippy --all-targets`, `cargo test`,
 after changing dependencies — `cargo deny check advisories bans` and
@@ -38,6 +39,8 @@ after changing dependencies — `cargo deny check advisories bans` and
 - `src/editor.rs` — everything that can be done to a song, and undo. No window. Every change goes through `edit`.
 - `src/synth.rs` — the sound generator: a few settings (`Setting`, `Preset`) render a MOD sample. The settings live
   in `Sample::synth` and are dropped when the values are drawn or replaced by a wave.
+- `src/recording.rs` — sound files decoded by symphonia into an S3M sample at its own rate; `Sample::converted`
+  fits it into the song's format. Stereo becomes mono; the length is capped.
 - `src/kit.rs` — ready-made sounds computed by formulas: no recordings by others may be in the kit. They sound natural
   at C-2; for the window this is an ordinary module samples are taken from. A new sound is an entry in `sounds`.
 - `src/theme.rs` — color themes; a new one is a `Theme` variant, a palette and a name in each language of `text`;

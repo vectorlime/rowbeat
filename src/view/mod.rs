@@ -28,6 +28,7 @@ use crate::kit;
 use crate::module::{DEFAULT_CHANNELS, Module, Note};
 use crate::player::{Command, Mode};
 use crate::project;
+use crate::recording;
 use crate::settings::{MAX_LISTENING, Settings};
 use crate::text::{self, Language, Text, t};
 use crate::theme::Theme;
@@ -547,8 +548,16 @@ impl Rowbeat {
         });
     }
 
+    /// A sound file goes into the chosen slot at once; a song shows its samples to take from.
     fn open_donor(&mut self, window: &Window, cx: &Context<Self>) {
         self.choose_file(window, cx, |rowbeat, path, window, cx| {
+            if recording::is_recording(&path) {
+                match file::import(&path) {
+                    Ok(recording) => rowbeat.take_recording(&recording, &path),
+                    Err(message) => Self::refuse(&message, window, cx),
+                }
+                return;
+            }
             match file::load(&path) {
                 Ok(module) => {
                     rowbeat.donor = Some(Donor {
@@ -562,6 +571,23 @@ impl Rowbeat {
                 Err(message) => Self::refuse(&message, window, cx),
             }
         });
+    }
+
+    /// Named after its file, as far as the format can write the name.
+    fn take_recording(&mut self, recording: &recording::Recording, path: &Path) {
+        let kind = self.editor.module().kind;
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let name: String = stem
+            .chars()
+            .filter(|&c| Field::SampleName.accepts(c, kind))
+            .take(Field::SampleName.max_len(kind))
+            .collect();
+        self.editor
+            .take_sample(&recording.sample(name.trim()), recording::Recording::FORMAT);
+        self.share_edits();
+        if recording.cut {
+            self.message = Some(text::recording_cut(recording.seconds()));
+        }
     }
 
     // --- Typing into fields ---
@@ -1371,6 +1397,28 @@ mod tests {
             assert!(rowbeat.generator.is_none());
             assert_eq!(rowbeat.editor.current_sample().name, "boom");
         });
+    }
+
+    #[gpui::test]
+    fn a_sound_file_goes_into_the_chosen_sample(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let path = std::env::temp_dir().join(format!("Бас bass-{}.wav", std::process::id()));
+        assert!(std::fs::write(&path, crate::recording::tests::wav(22050)).is_ok());
+        view.update(cx, |rowbeat, _| {
+            let sound = rowbeat.editor.module().sounds()[3];
+            rowbeat.editor.choose(sound);
+            let recording = file::import(&path);
+            assert!(recording.is_ok());
+            if let Ok(recording) = recording {
+                rowbeat.take_recording(&recording, &path);
+            }
+            let sample = &rowbeat.editor.module().samples[3];
+            assert!(sample.name.starts_with("bass-") && !sample.data.is_empty());
+            assert!(rowbeat.message.is_none());
+            rowbeat.editor.undo();
+            assert!(!rowbeat.editor.is_dirty());
+        });
+        assert!(std::fs::remove_file(&path).is_ok());
     }
 
     #[gpui::test]

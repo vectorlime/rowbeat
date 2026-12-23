@@ -62,7 +62,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Samples => "Сэмплдер",
         Text::Kit => "Дыбыстар",
         Text::KitTitle => "Дайын дыбыстар",
-        Text::TakeFromMod => "Әннен…",
+        Text::TakeFromMod => "Файлдан…",
         Text::ClearSample => "Тазалау",
         Text::Take => "Алу",
         Text::Close => "Жабу",
@@ -147,6 +147,14 @@ pub fn writes_into(number: &str, instrument: bool) -> String {
     } else {
         format!("Дыбыс {number} сэмплына жазылады")
     }
+}
+
+pub fn recording_failed(error: &impl std::fmt::Display) -> String {
+    format!("Дыбыс оқылмады: {error}")
+}
+
+pub fn recording_cut(seconds: u32) -> String {
+    format!("Жазба ұзын: алғашқы {seconds} с алынды")
 }
 
 pub fn exported(name: &str) -> String {

@@ -62,7 +62,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Samples => "Сэмплы",
         Text::Kit => "Звуки",
         Text::KitTitle => "Готовые звуки",
-        Text::TakeFromMod => "Из песни…",
+        Text::TakeFromMod => "Из файла…",
         Text::ClearSample => "Очистить",
         Text::Take => "Взять",
         Text::Close => "Закрыть",
@@ -147,6 +147,14 @@ pub fn writes_into(number: &str, instrument: bool) -> String {
     } else {
         format!("Звук пишется в сэмпл {number}")
     }
+}
+
+pub fn recording_failed(error: &impl std::fmt::Display) -> String {
+    format!("Не удалось прочитать звук: {error}")
+}
+
+pub fn recording_cut(seconds: u32) -> String {
+    format!("Запись длинная: взяты первые {seconds} с")
 }
 
 pub fn exported(name: &str) -> String {

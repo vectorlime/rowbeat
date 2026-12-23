@@ -7,6 +7,7 @@ use std::path::Path;
 use crate::format;
 use crate::module::{Kind, Module};
 use crate::project;
+use crate::recording::{self, Recording};
 use crate::text;
 
 /// Above any reasonable song, so that a wrongly chosen film is not read whole.
@@ -28,12 +29,23 @@ pub fn is_project(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case(project::EXTENSION))
 }
 
-/// A song of Rowbeat or of any tracker. Errors are ready to be shown.
-pub fn load(path: &Path) -> Result<Module, String> {
+fn read(path: &Path) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|file| file.take(SIZE_LIMIT).read_to_end(&mut bytes))
         .map_err(|error| text::read_failed(&error))?;
+    Ok(bytes)
+}
+
+/// A WAV, MP3 or Ogg Vorbis file. Errors are ready to be shown.
+pub fn import(path: &Path) -> Result<Recording, String> {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    recording::read(read(path)?, extension).map_err(|error| text::recording_failed(&error))
+}
+
+/// A song of Rowbeat or of any tracker. Errors are ready to be shown.
+pub fn load(path: &Path) -> Result<Module, String> {
+    let bytes = read(path)?;
     let module = if project::is_project(&bytes) {
         project::read(&bytes)
     } else {

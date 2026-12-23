@@ -202,6 +202,15 @@ pub fn writes_into(number: &str, instrument: bool) -> String {
     localized!(writes_into(number, instrument))
 }
 
+pub fn recording_failed(error: &impl std::fmt::Display) -> String {
+    localized!(recording_failed(error))
+}
+
+/// Only the beginning of a long recording was taken.
+pub fn recording_cut(seconds: u32) -> String {
+    localized!(recording_cut(seconds))
+}
+
 /// Where the song for other trackers went.
 pub fn exported(path: &std::path::Path) -> String {
     let name = path

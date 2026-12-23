@@ -14,6 +14,7 @@ mod kit;
 mod module;
 mod player;
 mod project;
+mod recording;
 mod s3m;
 mod settings;
 mod synth;

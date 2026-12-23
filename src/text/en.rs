@@ -62,7 +62,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Samples => "Samples",
         Text::Kit => "Sounds",
         Text::KitTitle => "Ready-made sounds",
-        Text::TakeFromMod => "From a song…",
+        Text::TakeFromMod => "From a file…",
         Text::ClearSample => "Clear",
         Text::Take => "Take",
         Text::Close => "Close",
@@ -147,6 +147,14 @@ pub fn writes_into(number: &str, instrument: bool) -> String {
     } else {
         format!("The sound goes into sample {number}")
     }
+}
+
+pub fn recording_failed(error: &impl std::fmt::Display) -> String {
+    format!("Cannot read the sound: {error}")
+}
+
+pub fn recording_cut(seconds: u32) -> String {
+    format!("The recording is long: its first {seconds} s are taken")
 }
 
 pub fn exported(name: &str) -> String {
