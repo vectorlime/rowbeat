@@ -10,6 +10,7 @@ use crate::module::{
     ALL_KEYS, CENTRE, Cell, Data, Extra, Instrument, KEY_CUT, KEY_OFF, Kind, MAX_VOLUME, Module,
     Note, Pattern, Sample, Sound,
 };
+use crate::synth::{self, Synth};
 use crate::wave::{self, DRAWABLE, Point, Shape};
 
 const UNDO_LIMIT: usize = 500;
@@ -906,8 +907,41 @@ impl Editor {
             sample.loop_len = data.len();
             sample.ping_pong = false;
             sample.extra = Extra::default();
+            sample.synth = None;
             sample.data = data.into();
         });
+    }
+
+    /// Makes the sound of the chosen slot from settings. A new `name` replaces only a missing one
+    /// or that of another made sound; without one a nameless slot gets `synth::NAME`.
+    /// With `continues` the sound made by the last call changes in place, so that a slider moved
+    /// from press to release is one undo step. Returns whether a new undo step was made.
+    pub fn synthesize(&mut self, synth: Synth, name: Option<&str>, continues: bool) -> bool {
+        let current = self.current_sample();
+        let kind = self.module.kind;
+        let name: String = match name {
+            Some(name) if current.name.is_empty() || current.synth.is_some() => name
+                .chars()
+                .filter(|&c| Field::SampleName.accepts(c, kind))
+                .take(Field::SampleName.max_len(kind))
+                .collect(),
+            _ if current.name.is_empty() => synth::NAME.to_owned(),
+            _ => current.name.clone(),
+        };
+        let mut sample = synth.render(name.trim()).converted(Kind::Mod, kind);
+        // A volume set by hand stays while the sound is being tuned.
+        if current.synth.is_some() {
+            sample.volume = current.volume;
+        }
+        sample.synth = Some(synth);
+        let sound = self.sound;
+        if continues {
+            put_sample(Arc::make_mut(&mut self.module), sound, sample);
+            return false;
+        }
+        let before = Arc::clone(&self.module);
+        self.edit(|module| put_sample(module, sound, sample));
+        !Arc::ptr_eq(&before, &self.module)
     }
 
     pub fn can_draw(&self) -> bool {
@@ -921,6 +955,8 @@ impl Editor {
             self.redo.clear();
         }
         let sample = &mut Arc::make_mut(&mut self.module).samples[self.sound.sample];
+        // The settings would no longer make these values.
+        sample.synth = None;
         let len = sample.data.len();
         match &mut sample.data {
             Data::Eight(values) => {
@@ -1293,6 +1329,34 @@ mod tests {
         assert!((0..10).all(|index| data.at(index) * 128.0 == 1.0));
         editor.undo();
         assert_eq!(editor.current_sample().data, before);
+    }
+
+    #[test]
+    fn a_sound_is_tuned_in_one_undo_step_and_drawing_forgets_its_settings() {
+        use crate::synth::{Preset, Setting};
+        for mut editor in [editor(), xm_editor()] {
+            choose(&mut editor, 1);
+            let kick = Preset::Kick.synth();
+            let named = editor.current_sample().name.clone();
+            assert!(editor.synthesize(kick, Some("kick"), false));
+            assert!(!editor.synthesize(Setting::Decay.with(kick, 100), None, true));
+            let sample = editor.current_sample();
+            assert_eq!(sample.synth.map(|s| s.decay_ms), Some(100));
+            let name = if named.is_empty() { "kick" } else { &named };
+            assert_eq!(sample.name, name);
+            assert!(!sample.data.is_empty());
+            editor.undo();
+            assert!(!editor.is_dirty());
+        }
+        let mut editor = editor();
+        editor.synthesize(Preset::Lead.synth(), Some("лид lead"), false);
+        assert_eq!(editor.current_sample().name, "lead");
+        editor.synthesize(Preset::Bass.synth(), Some("bass"), false);
+        assert_eq!(editor.current_sample().name, "bass");
+        editor.generate(Shape::Saw, 16);
+        assert_eq!(editor.current_sample().synth, None);
+        editor.synthesize(Preset::Pad.synth(), Some("pad"), false);
+        assert_eq!(editor.current_sample().name, "bass");
     }
 
     fn xm_editor() -> Editor {

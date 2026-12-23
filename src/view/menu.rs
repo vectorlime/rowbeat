@@ -11,6 +11,7 @@ actions!(
         Open,
         Save,
         SaveAs,
+        Export,
         Quit,
         Undo,
         Redo,
@@ -37,6 +38,7 @@ pub fn install(cx: &mut App) {
         KeyBinding::new("cmd-o", Open, None),
         KeyBinding::new("cmd-s", Save, None),
         KeyBinding::new("cmd-shift-s", SaveAs, None),
+        KeyBinding::new("cmd-shift-e", Export, None),
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-z", Undo, None),
         KeyBinding::new("cmd-shift-z", Redo, None),
@@ -68,6 +70,7 @@ pub fn set_menus(cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action(t(Text::Save), Save),
             MenuItem::action(t(Text::SaveAs), SaveAs),
+            MenuItem::action(t(Text::Export), Export),
         ]),
         Menu::new(t(Text::MenuEdit)).items([
             MenuItem::action(t(Text::Undo), Undo),

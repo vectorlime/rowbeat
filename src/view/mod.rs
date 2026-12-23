@@ -1,6 +1,7 @@
 //! The window: holds the open song, the sound and what is being typed or dragged.
 
 mod compose;
+mod generate;
 mod grid;
 mod icon;
 pub mod menu;
@@ -26,15 +27,18 @@ use crate::keys;
 use crate::kit;
 use crate::module::{DEFAULT_CHANNELS, Module, Note};
 use crate::player::{Command, Mode};
+use crate::project;
 use crate::settings::{MAX_LISTENING, Settings};
 use crate::text::{self, Language, Text, t};
 use crate::theme::Theme;
 use crate::wave;
-use compose::Composer;
+use compose::{Access, Composer};
+use generate::Generator;
 use grid::{Grid, Room, Scroll, Target};
 use menu::{
-    Copy, Cut, DeleteRow, InsertRow, New, OctaveDown, OctaveUp, Open, Paste, PlayPattern, PlaySong,
-    Quit, Redo, Save, SaveAs, SelectPattern, SemitoneDown, SemitoneUp, Stop, ToggleRecord, Undo,
+    Copy, Cut, DeleteRow, Export, InsertRow, New, OctaveDown, OctaveUp, Open, Paste, PlayPattern,
+    PlaySong, Quit, Redo, Save, SaveAs, SelectPattern, SemitoneDown, SemitoneUp, Stop,
+    ToggleRecord, Undo,
 };
 
 /// How often the window looks where the song is.
@@ -81,6 +85,9 @@ pub struct Rowbeat {
     typing: Option<Typing>,
     donor: Option<Donor>,
     composer: Option<Composer>,
+    generator: Option<Generator>,
+    /// How Claude Code is reached, read from the keychain when first needed.
+    access: Access,
     wave_len: usize,
     wave_area: Rc<Cell<Bounds<Pixels>>>,
     pen: Option<wave::Point>,
@@ -121,6 +128,8 @@ impl Rowbeat {
             typing: None,
             donor: None,
             composer: None,
+            generator: None,
+            access: Access::default(),
             wave_len: 32,
             wave_area: Rc::default(),
             pen: None,
@@ -351,6 +360,7 @@ impl Rowbeat {
         self.scroll = Scroll::default();
         self.donor = None;
         self.composer = None;
+        self.generator = None;
         self.share_edits();
         self.orders_scroll.scroll_to_item(0);
         self.samples_scroll.scroll_to_item(0);
@@ -441,6 +451,7 @@ impl Rowbeat {
         .detach_and_log_err(cx);
     }
 
+    /// Songs of other trackers are exported, so saving one asks for a new name.
     fn save(
         &mut self,
         elsewhere: bool,
@@ -449,18 +460,48 @@ impl Rowbeat {
         cx: &mut Context<Self>,
     ) {
         self.finish_typing();
-        if let Some(path) = self.editor.path.clone().filter(|_| !elsewhere) {
+        let path = self.editor.path.clone();
+        if let Some(path) = path.filter(|path| !elsewhere && file::is_project(path)) {
             self.save_to(path, after, window, cx);
             return;
         }
+        self.ask_new_path(
+            project::EXTENSION,
+            window,
+            cx,
+            move |rowbeat, path, window, cx| {
+                rowbeat.save_to(path, after, window, cx);
+            },
+        );
+    }
+
+    /// Writes the song for other trackers; the open file stays what it was.
+    fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finish_typing();
+        let extension = file::extension(self.editor.module().kind);
+        self.ask_new_path(extension, window, cx, |rowbeat, path, _, cx| {
+            rowbeat.message = Some(match file::export(rowbeat.editor.module(), &path) {
+                Ok(()) => text::exported(&path),
+                Err(message) => message,
+            });
+            cx.notify();
+        });
+    }
+
+    /// Offers the song's name with `extension`, in the folder of its file.
+    fn ask_new_path(
+        &self,
+        extension: &str,
+        window: &Window,
+        cx: &Context<Self>,
+        done: impl FnOnce(&mut Self, PathBuf, &mut Window, &mut Context<Self>) + 'static,
+    ) {
         let known = self.editor.path.as_deref();
         let folder = known
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .or_else(std::env::home_dir)
             .unwrap_or_default();
-        // Songs of other formats are often named .mod; a new file gets its true name.
-        let extension = file::extension(self.editor.module().kind);
         let name = known
             .and_then(Path::file_stem)
             .map_or_else(|| "song".into(), |name| name.to_string_lossy());
@@ -469,7 +510,7 @@ impl Rowbeat {
         cx.spawn_in(window, async move |this, cx| {
             let chosen = choice.await?;
             this.update_in(cx, |rowbeat, window, cx| match chosen {
-                Ok(Some(path)) => rowbeat.save_to(path, after, window, cx),
+                Ok(Some(path)) => done(rowbeat, path, window, cx),
                 Ok(None) => {}
                 Err(error) => {
                     rowbeat.message = Some(text::dialog_failed(&error));
@@ -535,6 +576,7 @@ impl Rowbeat {
 
     fn finish_typing(&mut self) {
         self.stop_describing();
+        self.stop_wishing();
         if let Some(Typing { field, text }) = self.typing.take() {
             self.editor.set_field(field, &text);
             self.share_edits();
@@ -587,6 +629,8 @@ impl Rowbeat {
             }
         } else if self.is_describing() {
             self.copy_description(cut, cx);
+        } else if self.is_wishing() {
+            self.copy_wish(cut, cx);
         } else if cut {
             self.editor.cut();
             self.share_edits();
@@ -604,6 +648,8 @@ impl Rowbeat {
             }
         } else if self.is_describing() {
             self.paste_description(cx);
+        } else if self.is_wishing() {
+            self.paste_wish(cx);
         } else {
             self.editor.paste();
             self.share_edits();
@@ -623,6 +669,8 @@ impl Rowbeat {
             self.type_into_field(event);
         } else if self.is_describing() {
             self.type_description(event, cx);
+        } else if self.is_wishing() {
+            self.type_wish(event, cx);
         } else {
             self.tracker_key(event);
             self.share_edits();
@@ -667,6 +715,7 @@ impl Rowbeat {
                 editor.select(false);
                 self.donor = None;
                 self.composer = None;
+                self.generator = None;
             }
             "[" => self.change_octave(-1),
             "]" => self.change_octave(1),
@@ -819,7 +868,9 @@ impl Rowbeat {
             cx.notify();
             return;
         }
-        if let Some(from) = self.pen {
+        if self.slide(event.position) {
+            cx.notify();
+        } else if let Some(from) = self.pen {
             let to = self.wave_point(event.position);
             if from != to {
                 self.editor.draw(from, to);
@@ -844,6 +895,9 @@ impl Rowbeat {
     fn release_mouse(&mut self, cx: &mut Context<Self>) {
         self.selecting = false;
         self.pen = None;
+        if self.release_slider(cx) {
+            cx.notify();
+        }
         if self.turning_volume {
             self.turning_volume = false;
             self.save_settings();
@@ -983,6 +1037,7 @@ impl Rowbeat {
             .on_action(cx.listener(|this, _: &SaveAs, window, cx| {
                 this.save(true, None, window, cx);
             }))
+            .on_action(cx.listener(|this, _: &Export, window, cx| this.export(window, cx)))
             .on_action(Self::edit(cx, |this, _: &Undo| this.editor.undo()))
             .on_action(Self::edit(cx, |this, _: &Redo| this.editor.redo()))
             .on_action(cx.listener(|this, _: &Cut, _, cx| this.copy(true, cx)))
@@ -1226,7 +1281,7 @@ mod tests {
     #[gpui::test]
     fn the_toolbar_saves_and_opens_songs(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
-        let path = std::env::temp_dir().join(format!("rowbeat-{}.mod", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rowbeat-{}.rowbeat", std::process::id()));
         let click = |cx: &mut VisualTestContext, button: &'static str| {
             let bounds = cx.debug_bounds(button);
             assert!(bounds.is_some(), "no {button} button");
@@ -1235,6 +1290,10 @@ mod tests {
         cx.simulate_keystrokes("z");
         click(cx, "save");
         cx.simulate_new_path_selection(|_| Some(path.clone()));
+        cx.run_until_parked();
+        view.read_with(cx, |rowbeat, _| assert!(!rowbeat.editor.is_dirty()));
+        // A song of Rowbeat is saved again without asking.
+        cx.simulate_keystrokes("x cmd-s");
         cx.run_until_parked();
         view.read_with(cx, |rowbeat, _| assert!(!rowbeat.editor.is_dirty()));
 
@@ -1250,6 +1309,73 @@ mod tests {
             assert_eq!(rowbeat.editor.path.as_ref(), Some(&path));
         });
         assert!(std::fs::remove_file(&path).is_ok());
+    }
+
+    #[gpui::test]
+    fn a_song_is_exported_and_an_exported_one_is_saved_under_a_new_name(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let base = std::env::temp_dir().join(format!("rowbeat-export-{}", std::process::id()));
+        let (exported, saved) = (base.with_extension("mod"), base.with_extension("rowbeat"));
+        cx.simulate_keystrokes("z cmd-shift-e");
+        cx.simulate_new_path_selection(|_| Some(exported.clone()));
+        cx.run_until_parked();
+        view.read_with(cx, |rowbeat, _| {
+            assert!(rowbeat.editor.is_dirty() && rowbeat.editor.path.is_none());
+            assert_eq!(rowbeat.message, Some(text::exported(&exported)));
+        });
+        let bytes = std::fs::read(&exported).unwrap_or_default();
+        assert_eq!(bytes.get(1080..1084), Some(&b"8CHN"[..]));
+
+        view.update_in(cx, |rowbeat, window, cx| {
+            rowbeat.load(&exported, window, cx)
+        });
+        cx.simulate_keystrokes("x cmd-s");
+        cx.simulate_new_path_selection(|_| Some(saved.clone()));
+        cx.run_until_parked();
+        view.read_with(cx, |rowbeat, _| {
+            assert!(!rowbeat.editor.is_dirty());
+            assert_eq!(rowbeat.editor.path.as_ref(), Some(&saved));
+        });
+        assert!(std::fs::remove_file(&exported).is_ok() && std::fs::remove_file(&saved).is_ok());
+    }
+
+    #[gpui::test]
+    fn a_slider_of_the_generator_makes_a_sound_in_one_undo_step(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        let bounds = |cx: &mut VisualTestContext, name: &'static str| {
+            let bounds = cx.debug_bounds(name);
+            assert!(bounds.is_some(), "no {name}");
+            bounds.unwrap_or_default()
+        };
+        let generator = bounds(cx, "generator").center();
+        cx.simulate_click(generator, Modifiers::default());
+        cx.run_until_parked();
+        let slider = bounds(cx, "slider-decay_ms");
+        // The mouse is not let go: that would play the sound on a device.
+        cx.simulate_mouse_down(slider.center(), MouseButton::Left, Modifiers::default());
+        let right = point(slider.right() + px(50.0), slider.center().y);
+        cx.simulate_mouse_move(right, MouseButton::Left, Modifiers::default());
+        view.update(cx, |rowbeat, _| {
+            let sample = rowbeat.editor.current_sample();
+            assert_eq!(sample.synth.map(|synth| synth.decay_ms), Some(3000));
+            assert_eq!(sample.name, crate::synth::NAME);
+            rowbeat.editor.undo();
+            assert!(!rowbeat.editor.is_dirty());
+        });
+        cx.simulate_keystrokes("escape");
+        view.read_with(cx, |rowbeat, _| assert!(rowbeat.generator.is_none()));
+    }
+
+    #[gpui::test]
+    fn a_failed_design_is_explained(cx: &mut TestAppContext) {
+        let (view, cx) = open(cx);
+        view.update(cx, |rowbeat, cx| {
+            rowbeat.toggle_generator(cx);
+            let sound = rowbeat.editor.sound();
+            let refusal = crate::composer::ComposerError::Refused("no".to_owned());
+            rowbeat.take_design(sound, Err(refusal), cx);
+            assert!(rowbeat.message.is_some() && !rowbeat.editor.is_dirty());
+        });
     }
 
     #[gpui::test]
@@ -1274,7 +1400,7 @@ mod tests {
         let (view, cx) = open(cx);
         let path = std::env::temp_dir().join(format!("rowbeat-xm-{}.mod", std::process::id()));
         let song = crate::xm::tests::song();
-        assert!(file::save(&song, &path).is_ok());
+        assert!(file::export(&song, &path).is_ok());
         view.update_in(cx, |rowbeat, window, cx| {
             rowbeat.load(&path, window, cx);
             let sound = rowbeat.editor.module().sounds()[5];
@@ -1298,7 +1424,7 @@ mod tests {
     fn an_it_opens_with_its_muted_channels_and_is_edited(cx: &mut TestAppContext) {
         let (view, cx) = open(cx);
         let path = std::env::temp_dir().join(format!("rowbeat-it-{}.mod", std::process::id()));
-        assert!(file::save(&crate::it::tests::song(), &path).is_ok());
+        assert!(file::export(&crate::it::tests::song(), &path).is_ok());
         view.update_in(cx, |rowbeat, window, cx| {
             rowbeat.load(&path, window, cx);
             let sounds = rowbeat.editor.module().sounds();

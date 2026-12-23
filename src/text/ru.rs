@@ -7,6 +7,7 @@ use crate::composer::{ApiKey, ComposerError};
 use crate::editor::{Field, NoRoom};
 use crate::format::FormatError;
 use crate::module::Kind;
+use crate::synth::{Preset, Setting};
 use crate::theme::Theme;
 use crate::wave::Shape;
 
@@ -23,6 +24,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Open => "Открыть…",
         Text::Save => "Сохранить",
         Text::SaveAs => "Сохранить как…",
+        Text::Export => "Экспорт…",
         Text::Quit => "Завершить",
         Text::Undo => "Отменить",
         Text::Redo => "Повторить",
@@ -80,6 +82,11 @@ pub fn t(text: Text) -> &'static str {
         Text::Listening => "Громкость прослушивания",
         Text::Language => "Язык",
         Text::Theme => "Тема",
+        Text::Generator => "Генератор",
+        Text::Listen => "Послушать",
+        Text::SoundHint => "Опишите звук: глухая бочка, яркий бас",
+        Text::Invent => "Подобрать",
+        Text::Inventing => "Подбираю…",
     }
 }
 
@@ -102,6 +109,39 @@ pub fn theme(theme: Theme) -> &'static str {
         Theme::Violet => "Фиолетовая",
         Theme::Rose => "Розовая",
     }
+}
+
+pub fn preset(preset: Preset) -> &'static str {
+    match preset {
+        Preset::Kick => "Бочка",
+        Preset::Snare => "Малый",
+        Preset::Hat => "Хэт",
+        Preset::Tom => "Том",
+        Preset::Bass => "Бас",
+        Preset::Pluck => "Щипок",
+        Preset::Lead => "Соло",
+        Preset::Pad => "Подклад",
+    }
+}
+
+pub fn setting(setting: Setting) -> &'static str {
+    match setting {
+        Setting::Pitch => "Высота",
+        Setting::Bend => "Изгиб",
+        Setting::BendTime => "Время изгиба",
+        Setting::Noise => "Шум",
+        Setting::Attack => "Атака",
+        Setting::Decay => "Затухание",
+        Setting::Hold => "Удержание",
+    }
+}
+
+pub fn milliseconds(value: i32) -> SharedString {
+    format!("{value} мс").into()
+}
+
+pub fn exported(name: &str) -> String {
+    format!("Экспортировано: {name}")
 }
 
 pub fn field(field: Field) -> &'static str {
@@ -142,6 +182,7 @@ pub fn format_error(error: FormatError) -> &'static str {
         FormatError::UnreachablePattern => {
             "Не сохранить: есть паттерн вне порядка. Добавьте его или сократите порядок"
         }
+        FormatError::Newer => "Файл из более новой версии Rowbeat: обновите программу",
     }
 }
 

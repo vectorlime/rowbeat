@@ -1,4 +1,5 @@
-//! Asks Claude Code, installed on this computer, for a sketch of a pattern.
+//! Asks Claude Code, installed on this computer, for a sketch of a pattern or the settings of a
+//! sound.
 
 use std::io::{self, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -7,8 +8,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use thiserror::Error;
 
-use crate::arrange::{STEPS, Sketch};
+use crate::arrange::STEPS;
 use crate::module::{Kind, MAX_ROWS, Module, Note};
+use crate::synth::{Setting, Synth, Wave};
 
 const PROGRAM: &str = "claude";
 const MODEL: &str = "opus";
@@ -35,6 +37,57 @@ Follow the description over your habits: choose the key, the chords, the groove 
 that this style really has, and leave parts out when it is sparse. When notes of the song are \
 given, write a pattern that belongs to the same song and can follow them: the same key and \
 tempo, related motifs.";
+
+const SOUND_INSTRUCTIONS: &str = "\
+You design sounds for a tracker. From the listener's description, set a simple synthesizer: one \
+wave mixed with noise, a pitch that may fall from above at the start, and a volume that rises, \
+falls and may hold. It plays at about 8 kHz in 8 bits, like an old computer.
+
+- name: a short name of the sound in Latin letters.
+- wave: the tone. Sine is pure and round, triangle soft, saw bright and buzzing, square hollow.
+- pitch: semitones from middle C, where the note C-2 sounds. Drums sit low: a kick near -24.
+- bend: semitones the pitch starts above it, falling by about two thirds in bend_ms. Kicks and \
+toms fall fast from far above; 0 for none.
+- noise: percent of noise in the mix. Snares about 60, hats and cymbals 100, tones 0.
+- attack_ms: the rise of the volume. decay_ms: its fall to the held part, or to silence.
+- hold: percent of the volume kept while the note is held. 0 plays once, as drums and plucked \
+strings do; basses, leads, organs and pads hold.
+
+Instruments the synthesizer cannot really make, such as a piano or a voice, get the nearest \
+simple sound.";
+
+/// What Claude Code is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Job {
+    /// A sketch of a pattern, for `arrange`.
+    Pattern,
+    /// A `Design`.
+    Sound,
+}
+
+impl Job {
+    fn instructions(self) -> &'static str {
+        match self {
+            Self::Pattern => INSTRUCTIONS,
+            Self::Sound => SOUND_INSTRUCTIONS,
+        }
+    }
+
+    fn schema(self) -> Value {
+        match self {
+            Self::Pattern => schema(),
+            Self::Sound => sound_schema(),
+        }
+    }
+}
+
+/// A sound as Claude Code designed it.
+#[derive(Debug, Deserialize)]
+pub struct Design {
+    pub name: String,
+    #[serde(flatten)]
+    pub synth: Synth,
+}
 
 #[derive(Debug, Error)]
 pub enum ComposerError {
@@ -96,15 +149,19 @@ pub struct Pipes {
 
 impl Request {
     /// Without a key Claude Code uses its own login.
-    pub fn start(question: String, key: Option<&ApiKey>) -> Result<(Self, Pipes), ComposerError> {
+    pub fn start(
+        job: Job,
+        question: String,
+        key: Option<&ApiKey>,
+    ) -> Result<(Self, Pipes), ComposerError> {
         let mut command = Command::new(PROGRAM);
         command
             .args(["--print", "--safe-mode", "--strict-mcp-config"])
             .args(["--no-session-persistence", "--tools", ""])
             .args(["--model", MODEL, "--effort", "medium"])
-            .args(["--system-prompt", INSTRUCTIONS])
+            .args(["--system-prompt", job.instructions()])
             .args(["--output-format", "json"])
-            .args(["--json-schema", &schema().to_string()])
+            .args(["--json-schema", &job.schema().to_string()])
             .current_dir(std::env::temp_dir())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
@@ -137,8 +194,8 @@ impl Drop for Request {
 }
 
 impl Pipes {
-    /// Blocks until the program answers or is stopped.
-    pub fn talk(self) -> Result<Sketch, ComposerError> {
+    /// Blocks until the program answers or is stopped. The answer follows the schema of the job.
+    pub fn talk<T: serde::de::DeserializeOwned>(self) -> Result<T, ComposerError> {
         let Self {
             question,
             mut stdin,
@@ -161,10 +218,10 @@ struct Answer {
     structured_output: Option<Value>,
 }
 
-fn read_answer(answer: &str) -> Result<Sketch, ComposerError> {
+fn read_answer<T: serde::de::DeserializeOwned>(answer: &str) -> Result<T, ComposerError> {
     let answer: Answer = serde_json::from_str(answer)?;
     match answer.structured_output {
-        Some(sketch) if !answer.is_error => Ok(serde_json::from_value(sketch)?),
+        Some(output) if !answer.is_error => Ok(serde_json::from_value(output)?),
         _ => Err(ComposerError::Refused(answer.result)),
     }
 }
@@ -203,6 +260,37 @@ pub fn question(wish: &str, module: &Module, order: usize) -> String {
     text
 }
 
+fn object(properties: Value) -> Value {
+    let required: Vec<String> = properties
+        .as_object()
+        .map(|all| all.keys().cloned().collect())
+        .unwrap_or_default();
+    json!({
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": false,
+    })
+}
+
+fn sound_schema() -> Value {
+    let waves: Vec<&str> = Wave::ALL.into_iter().map(Wave::key).collect();
+    let mut properties = json!({
+        "name": {"type": "string", "minLength": 1, "maxLength": 20},
+        "wave": {"type": "string", "enum": waves},
+    });
+    if let Some(all) = properties.as_object_mut() {
+        for setting in Setting::ALL {
+            let range = setting.range();
+            all.insert(
+                setting.key().to_owned(),
+                json!({"type": "integer", "minimum": range.start(), "maximum": range.end()}),
+            );
+        }
+    }
+    object(properties)
+}
+
 fn schema() -> Value {
     let names: Vec<String> = Note::names().collect();
     let roots: Vec<&str> = names[..12]
@@ -212,18 +300,6 @@ fn schema() -> Value {
     let step = json!({"type": "integer", "minimum": 0, "maximum": STEPS - 1});
     let steps = json!({"type": "array", "items": step, "maxItems": STEPS});
     let length = |max: usize| json!({"type": "integer", "minimum": 1, "maximum": max});
-    let object = |properties: Value| {
-        let required: Vec<String> = properties
-            .as_object()
-            .map(|all| all.keys().cloned().collect())
-            .unwrap_or_default();
-        json!({
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": false,
-        })
-    };
     let melody_note = object(json!({
         "step": step,
         "note": {"type": "string", "enum": names[12..]},
@@ -267,18 +343,38 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::arrange::tests::SKETCH;
+    use crate::arrange::{Sketch, tests::SKETCH};
 
     #[test]
     fn answers_are_read_and_refusals_explained() {
         let good = format!(r#"{{"is_error": false, "result": "", "structured_output": {SKETCH}}}"#);
-        assert!(read_answer(&good).is_ok());
+        assert!(read_answer::<Sketch>(&good).is_ok());
         let refusal = r#"{"is_error": true, "result": "Please run /login"}"#;
         assert!(matches!(
-            read_answer(refusal),
+            read_answer::<Sketch>(refusal),
             Err(ComposerError::Refused(reason)) if reason == "Please run /login"
         ));
-        assert!(matches!(read_answer(""), Err(ComposerError::Nonsense(_))));
+        assert!(matches!(
+            read_answer::<Sketch>(""),
+            Err(ComposerError::Nonsense(_))
+        ));
+    }
+
+    #[test]
+    fn a_designed_sound_has_every_setting_of_the_schema() {
+        let answer = r#"{"is_error": false, "result": "", "structured_output": {
+            "name": "thump", "wave": "sine", "pitch": -24, "bend": 20, "bend_ms": 30,
+            "noise": 0, "attack_ms": 0, "decay_ms": 300, "hold": 0}}"#;
+        let design = read_answer::<Design>(answer);
+        assert!(
+            design
+                .as_ref()
+                .is_ok_and(|d| d.name == "thump" && d.synth.pitch == -24)
+        );
+        let schema = sound_schema();
+        let required = schema["required"].as_array().map(Vec::len);
+        assert_eq!(required, Some(Setting::ALL.len() + 2));
+        assert_eq!(schema["properties"]["wave"]["enum"][2], "saw");
     }
 
     #[test]

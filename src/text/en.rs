@@ -7,6 +7,7 @@ use crate::composer::{ApiKey, ComposerError};
 use crate::editor::{Field, NoRoom};
 use crate::format::FormatError;
 use crate::module::Kind;
+use crate::synth::{Preset, Setting};
 use crate::theme::Theme;
 use crate::wave::Shape;
 
@@ -23,6 +24,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Open => "Open…",
         Text::Save => "Save",
         Text::SaveAs => "Save As…",
+        Text::Export => "Export…",
         Text::Quit => "Quit",
         Text::Undo => "Undo",
         Text::Redo => "Redo",
@@ -80,6 +82,11 @@ pub fn t(text: Text) -> &'static str {
         Text::Listening => "Listening volume",
         Text::Language => "Language",
         Text::Theme => "Theme",
+        Text::Generator => "Generator",
+        Text::Listen => "Listen",
+        Text::SoundHint => "Describe the sound: a dull kick, a bright bass",
+        Text::Invent => "Make",
+        Text::Inventing => "Making…",
     }
 }
 
@@ -102,6 +109,39 @@ pub fn theme(theme: Theme) -> &'static str {
         Theme::Violet => "Violet",
         Theme::Rose => "Rose",
     }
+}
+
+pub fn preset(preset: Preset) -> &'static str {
+    match preset {
+        Preset::Kick => "Kick",
+        Preset::Snare => "Snare",
+        Preset::Hat => "Hi-hat",
+        Preset::Tom => "Tom",
+        Preset::Bass => "Bass",
+        Preset::Pluck => "Pluck",
+        Preset::Lead => "Lead",
+        Preset::Pad => "Pad",
+    }
+}
+
+pub fn setting(setting: Setting) -> &'static str {
+    match setting {
+        Setting::Pitch => "Pitch",
+        Setting::Bend => "Bend",
+        Setting::BendTime => "Bend time",
+        Setting::Noise => "Noise",
+        Setting::Attack => "Attack",
+        Setting::Decay => "Decay",
+        Setting::Hold => "Hold",
+    }
+}
+
+pub fn milliseconds(value: i32) -> SharedString {
+    format!("{value} ms").into()
+}
+
+pub fn exported(name: &str) -> String {
+    format!("Exported: {name}")
 }
 
 pub fn field(field: Field) -> &'static str {
@@ -142,6 +182,7 @@ pub fn format_error(error: FormatError) -> &'static str {
         FormatError::UnreachablePattern => {
             "Cannot save: a pattern is outside the order. Add it or shorten the order"
         }
+        FormatError::Newer => "Made by a newer version of Rowbeat: update the program",
     }
 }
 

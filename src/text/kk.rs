@@ -7,6 +7,7 @@ use crate::composer::{ApiKey, ComposerError};
 use crate::editor::{Field, NoRoom};
 use crate::format::FormatError;
 use crate::module::Kind;
+use crate::synth::{Preset, Setting};
 use crate::theme::Theme;
 use crate::wave::Shape;
 
@@ -23,6 +24,7 @@ pub fn t(text: Text) -> &'static str {
         Text::Open => "Ашу…",
         Text::Save => "Сақтау",
         Text::SaveAs => "Басқаша сақтау…",
+        Text::Export => "Экспорт…",
         Text::Quit => "Шығу",
         Text::Undo => "Болдырмау",
         Text::Redo => "Қайталау",
@@ -80,6 +82,11 @@ pub fn t(text: Text) -> &'static str {
         Text::Listening => "Тыңдау қаттылығы",
         Text::Language => "Тіл",
         Text::Theme => "Тема",
+        Text::Generator => "Генератор",
+        Text::Listen => "Тыңдау",
+        Text::SoundHint => "Дыбысты сипаттаңыз: тұйық барабан, ашық бас",
+        Text::Invent => "Таңдау",
+        Text::Inventing => "Таңдап жатырмын…",
     }
 }
 
@@ -102,6 +109,39 @@ pub fn theme(theme: Theme) -> &'static str {
         Theme::Violet => "Күлгін",
         Theme::Rose => "Қызғылт",
     }
+}
+
+pub fn preset(preset: Preset) -> &'static str {
+    match preset {
+        Preset::Kick => "Үлкен барабан",
+        Preset::Snare => "Кіші барабан",
+        Preset::Hat => "Хэт",
+        Preset::Tom => "Том",
+        Preset::Bass => "Бас",
+        Preset::Pluck => "Шертпе",
+        Preset::Lead => "Соло",
+        Preset::Pad => "Фон",
+    }
+}
+
+pub fn setting(setting: Setting) -> &'static str {
+    match setting {
+        Setting::Pitch => "Биіктік",
+        Setting::Bend => "Иілу",
+        Setting::BendTime => "Иілу уақыты",
+        Setting::Noise => "Шу",
+        Setting::Attack => "Шабуыл",
+        Setting::Decay => "Сөну",
+        Setting::Hold => "Ұстау",
+    }
+}
+
+pub fn milliseconds(value: i32) -> SharedString {
+    format!("{value} мс").into()
+}
+
+pub fn exported(name: &str) -> String {
+    format!("Экспортталды: {name}")
 }
 
 pub fn field(field: Field) -> &'static str {
@@ -142,6 +182,7 @@ pub fn format_error(error: FormatError) -> &'static str {
         FormatError::UnreachablePattern => {
             "Сақталмайды: реттен тыс паттерн бар. Оны қосыңыз не ретті қысқартыңыз"
         }
+        FormatError::Newer => "Файл Rowbeat-тың жаңа нұсқасында жасалған: бағдарламаны жаңартыңыз",
     }
 }
 

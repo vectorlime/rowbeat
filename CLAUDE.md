@@ -1,7 +1,7 @@
 # Rowbeat — a tracker music editor
 
-A desktop application (Rust · GPUI 0.3 · cpal). Opens, edits and saves MOD, XM, S3M and IT; there is no project
-format of its own. There is no WAV reading or writing, by the user's decision.
+A desktop application (Rust · GPUI 0.3 · cpal). Opens MOD, XM, S3M and IT, saves its own `.rowbeat` and exports to
+the song's tracker format, by the user's decision. There is no WAV reading or writing, by the user's decision.
 
 Run: `cargo run` or `cargo run -- song.mod`. Checks: `cargo clippy --all-targets`, `cargo test`,
 after changing dependencies — `cargo deny check advisories bans` and
@@ -22,6 +22,8 @@ after changing dependencies — `cargo deny check advisories bans` and
 - `src/xm.rs` — reading and writing XM. There are always 128 instruments in memory; the empty tail is not written.
   Stereo samples are mixed down to mono, compressed ones are not supported; foreign blocks at the end of the file
   (ModPlug) are lost.
+- `src/project.rs` — the `.rowbeat` file: a header, JSON notes (the generator settings of sounds, keyed by number and
+  part as in `sounds()`) and the song in its tracker format. A newer `version` is refused.
 - `src/format.rs` — recognizes the format by the contents; reading and writing MOD. 1–32 channels are read (`M.K.`,
   `xCHN`, `xxCH` and related tags); `FLT8` and 15-sample files are not supported. MOD stores the number of patterns
   only in the order table, so a pattern left out of the song is written through its last place.
@@ -34,6 +36,8 @@ after changing dependencies — `cargo deny check advisories bans` and
 - `src/audio.rs` — the cpal stream and the command queue. Modules handed over are remembered in `lent` so that memory
   is freed outside the audio thread. The device opens on the first sound and again after a failure.
 - `src/editor.rs` — everything that can be done to a song, and undo. No window. Every change goes through `edit`.
+- `src/synth.rs` — the sound generator: a few settings (`Setting`, `Preset`) render a MOD sample. The settings live
+  in `Sample::synth` and are dropped when the values are drawn or replaced by a wave.
 - `src/kit.rs` — ready-made sounds computed by formulas: no recordings by others may be in the kit. They sound natural
   at C-2; for the window this is an ordinary module samples are taken from. A new sound is an entry in `sounds`.
 - `src/theme.rs` — color themes; a new one is a `Theme` variant, a palette and a name in each language of `text`;
@@ -41,7 +45,7 @@ after changing dependencies — `cargo deny check advisories bans` and
 - `src/settings.rs` — the theme, listening volume and language between launches
   (`~/Library/Application Support/rowbeat/settings.txt`). Not part of the song: no undo, the MOD does not change.
 - `src/composer.rs` — a request to the installed Claude Code (`claude --print`, without tools and user settings): the
-  output is a sketch following a JSON schema. Access is Claude Code's own login or an API key: it lives in the
+  output follows the JSON schema of a `Job`: a pattern sketch or a sound design. Access is Claude Code's own login or an API key: it lives in the
   Keychain and never reaches the settings or the log. Do not accept or store subscription tokens: Anthropic's rules
   forbid this to third-party programs. `src/arrange.rs` lays the sketch out into a 12-channel pattern; it does not
   depend on who composed it.
@@ -51,7 +55,7 @@ after changing dependencies — `cargo deny check advisories bans` and
   `src/text/en.rs`, `ru.rs` and `kk.rs` have the same functions; a new text goes into each of them, a new language is
   one more module and a `Language` variant.
 - `src/view/` — the window: `mod.rs` — state, keys, mouse, files; `grid.rs` — the pattern on a canvas; `compose.rs` —
-  the "Compose" panel; `panels.rs` — panels; `menu.rs` — menu and shortcuts; `icon.rs` — icons from `assets/icons/`
+  the "Compose" panel and access to Claude; `generate.rs` — the generator panel; `panels.rs` — panels; `menu.rs` — menu and shortcuts; `icon.rs` — icons from `assets/icons/`
   (our own, 16×16, the color comes from the button); `style.rs` — current theme colors, sizes, the button.
 
 ## Rules

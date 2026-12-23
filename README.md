@@ -3,7 +3,8 @@
 [Русский](README.ru.md)
 
 A music editor for MOD, XM, S3M and IT: up to 32 channels, up to 64 in IT. The format is recognized by the contents,
-even if the file is named `.mod`, and stays the same on save. A new song is a MOD.
+even if the file is named `.mod`. Songs are saved as `.rowbeat` and exported to their tracker format. A new song is
+a MOD.
 
 ![Rowbeat with a 12-channel song open](docs/screenshot.png)
 
@@ -20,6 +21,10 @@ cargo run --release -- song.mod
 The "Open…" (`Cmd+O`) and "Save" (`Cmd+S`) buttons are at the top left. Save under another name — `Cmd+Shift+S`,
 new song — `Cmd+N`.
 
+"Save" writes a `.rowbeat` file: the song together with the settings of sounds made in the generator. A MOD, XM, S3M
+or IT opened for editing is saved as `.rowbeat` under a new name. For other trackers — "File → Export…"
+(`Cmd+Shift+E`): the song in its own format, the sounds stay, their settings do not.
+
 ## Getting started
 
 1. Pick a sample on the right and press a button with a waveform. The wave can be edited with the mouse.
@@ -27,6 +32,17 @@ new song — `Cmd+N`.
    "From a song…". In both lists a click plays the sound.
 2. Put the cursor into the pattern and play on the keyboard.
 3. Space plays from the cursor, again — stops.
+
+## Sound generator
+
+The "Generator" button under the samples makes the chosen sample from a few settings: a wave, pitch, a pitch bend at
+the start, noise, attack, decay and hold (zero plays once, like drums). Start from a preset — kick, snare, hi-hat,
+tom, bass, pluck, lead, pad — and move the sliders; the sound plays when a slider is let go. Every change is undone
+with `Cmd+Z`. Drums, basses and synthesizer sounds come out well; real instruments such as a piano or a voice cannot
+be made this way.
+
+At the bottom of the panel a sound can be described in words: Claude Code picks the settings (the same access as for
+"Compose"; it receives only the description).
 
 ## Volume, theme and language
 

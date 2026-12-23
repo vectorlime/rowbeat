@@ -8,7 +8,7 @@ use super::Rowbeat;
 use super::icon::Icon;
 use super::style::{self, Face, button, heading};
 use crate::arrange::{Sketch, arrange};
-use crate::composer::{self, ApiKey, ComposerError, Request};
+use crate::composer::{self, ApiKey, ComposerError, Job, Request};
 use crate::module::Pattern;
 use crate::text::{self, Text, t};
 
@@ -27,7 +27,12 @@ enum Input {
     Key(String),
 }
 
-enum Access {
+/// How Claude Code is reached, for both the composer and the generator of sounds.
+#[derive(Default)]
+pub(super) enum Access {
+    /// The keychain has not been asked yet.
+    #[default]
+    Unread,
     /// The system may be asking for permission meanwhile.
     Loading,
     /// Without a key Claude Code uses its own login.
@@ -37,7 +42,6 @@ enum Access {
 pub(super) struct Composer {
     description: String,
     input: Input,
-    access: Access,
     /// Dropping it cancels the request.
     request: Option<Task<()>>,
 }
@@ -61,17 +65,35 @@ impl Composer {
 impl Rowbeat {
     pub(super) fn toggle_composer(&mut self, cx: &Context<Self>) {
         if self.composer.is_none() {
-            Self::load_key(cx);
+            self.read_access(cx);
         }
         self.composer = match self.composer {
             Some(_) => None,
             None => Some(Composer {
                 description: String::new(),
                 input: Input::Description,
-                access: Access::Loading,
                 request: None,
             }),
         };
+    }
+
+    /// Asks the keychain once a launch: it may ask the user.
+    pub(super) fn read_access(&mut self, cx: &Context<Self>) {
+        if matches!(self.access, Access::Unread) {
+            self.access = Access::Loading;
+            Self::load_key(cx);
+        }
+    }
+
+    /// What a request goes with; a message says why there is nothing yet.
+    pub(super) fn known_access(&mut self) -> Option<Option<&ApiKey>> {
+        match &self.access {
+            Access::Known(key) => Some(key.as_ref()),
+            Access::Unread | Access::Loading => {
+                self.message = Some(t(Text::KeyLoading).to_owned());
+                None
+            }
+        }
     }
 
     fn load_key(cx: &Context<Self>) {
@@ -94,10 +116,8 @@ impl Rowbeat {
                         None
                     }
                 };
-                if let Some(composer) = &mut rowbeat.composer
-                    && matches!(composer.access, Access::Loading)
-                {
-                    composer.access = Access::Known(key);
+                if matches!(rowbeat.access, Access::Loading) {
+                    rowbeat.access = Access::Known(key);
                 }
                 cx.notify();
             });
@@ -121,19 +141,20 @@ impl Rowbeat {
             return;
         };
         let saved = cx.write_credentials(KEY_PLACE, KEY_USER, key.secret().as_bytes());
-        composer.access = Access::Known(Some(key));
         composer.input = Input::Description;
+        self.access = Access::Known(Some(key));
         Self::report_store(saved, cx);
     }
 
     fn forget_key(&mut self, cx: &Context<Self>) {
-        if let Some(composer) = &mut self.composer {
-            composer.access = Access::Known(None);
-            Self::report_store(cx.delete_credentials(KEY_PLACE), cx);
-        }
+        self.access = Access::Known(None);
+        Self::report_store(cx.delete_credentials(KEY_PLACE), cx);
     }
 
-    fn report_store<E: std::fmt::Display + 'static>(done: Task<Result<(), E>>, cx: &Context<Self>) {
+    pub(super) fn report_store<E: std::fmt::Display + 'static>(
+        done: Task<Result<(), E>>,
+        cx: &Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             let Err(error) = done.await else {
                 return;
@@ -158,9 +179,9 @@ impl Rowbeat {
 
     #[cfg(test)]
     pub(super) fn key_ending(&self) -> Option<&str> {
-        match &self.composer.as_ref()?.access {
+        match &self.access {
             Access::Known(key) => key.as_ref().map(ApiKey::ending),
-            Access::Loading => None,
+            Access::Unread | Access::Loading => None,
         }
     }
 
@@ -218,21 +239,24 @@ impl Rowbeat {
     }
 
     fn compose(&mut self, cx: &Context<Self>) {
-        let Some(composer) = &mut self.composer else {
+        let Some(composer) = &self.composer else {
             return;
         };
         let wish = composer.description.trim();
         if wish.is_empty() || composer.request.is_some() {
             return;
         }
-        let Access::Known(key) = &composer.access else {
-            self.message = Some(t(Text::KeyLoading).to_owned());
-            return;
-        };
         // Playback moves the current place, so the pattern remembers where it was asked for.
         let order = self.editor.order();
         let question = composer::question(wish, self.editor.module(), order);
-        let (request, pipes) = match Request::start(question, key.as_ref()) {
+        let Some(key) = self.known_access() else {
+            return;
+        };
+        let started = Request::start(Job::Pattern, question, key);
+        let Some(composer) = &mut self.composer else {
+            return;
+        };
+        let (request, pipes) = match started {
             Ok(started) => started,
             Err(error) => {
                 self.message = Some(text::composer_error(&error));
@@ -240,7 +264,9 @@ impl Rowbeat {
             }
         };
         composer.input = Input::Nothing;
-        let answer = cx.background_executor().spawn(async move { pipes.talk() });
+        let answer = cx
+            .background_executor()
+            .spawn(async move { pipes.talk::<Sketch>() });
         composer.request = Some(cx.spawn(async move |this, cx| {
             let sketch = answer.await;
             drop(request);
@@ -274,7 +300,12 @@ impl Rowbeat {
         }
     }
 
-    pub(super) fn composer_panel(panel: Div, composer: &Composer, cx: &Context<Self>) -> Div {
+    pub(super) fn composer_panel(
+        &self,
+        panel: Div,
+        composer: &Composer,
+        cx: &Context<Self>,
+    ) -> Div {
         let describing = matches!(composer.input, Input::Description);
         let shown = if describing {
             format!("{}▏", composer.description)
@@ -352,10 +383,10 @@ impl Rowbeat {
             )
             .child(action)
             .child(div().flex_1())
-            .child(Self::access_row(composer, cx))
+            .child(self.access_row(composer, cx))
     }
 
-    fn access_row(composer: &Composer, cx: &Context<Self>) -> Div {
+    fn access_row(&self, composer: &Composer, cx: &Context<Self>) -> Div {
         if let Input::Key(typed) = &composer.input {
             return div()
                 .flex()
@@ -377,8 +408,8 @@ impl Rowbeat {
             .items_center()
             .gap_2()
             .child(heading(t(Text::Access)).flex_none());
-        match &composer.access {
-            Access::Loading => row.child(t(Text::KeyLoading)),
+        match &self.access {
+            Access::Unread | Access::Loading => row.child(t(Text::KeyLoading)),
             Access::Known(key) => {
                 let change = if key.is_some() {
                     button(

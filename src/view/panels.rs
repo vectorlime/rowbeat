@@ -302,10 +302,11 @@ impl Rowbeat {
             .gap_2()
             .border_l_1()
             .border_color(style::line());
-        match (&self.composer, &self.donor) {
-            (Some(composer), _) => Self::composer_panel(panel, composer, cx),
-            (None, Some(donor)) => self.donor_panel(panel, donor, cx),
-            (None, None) => self.samples_panel(panel, cx),
+        match (&self.composer, &self.donor, &self.generator) {
+            (Some(composer), _, _) => self.composer_panel(panel, composer, cx),
+            (None, Some(donor), _) => self.donor_panel(panel, donor, cx),
+            (None, None, Some(generator)) => self.generator_panel(panel, generator, cx),
+            (None, None, None) => self.samples_panel(panel, cx),
         }
     }
 
@@ -426,7 +427,27 @@ impl Rowbeat {
             .child(self.field(Field::LoopStart, cx))
             .child(self.field(Field::LoopLength, cx))
             .child(self.wave(cx))
-            .child(div().flex().flex_wrap().gap_1().children(shapes))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(shapes)
+                    .child(div().flex_1())
+                    .child(
+                        button(
+                            "generator",
+                            Face::new(Icon::Synth, t(Text::Generator)),
+                            false,
+                            cx,
+                            |this, _, _, cx| {
+                                this.toggle_generator(cx);
+                                cx.notify();
+                            },
+                        )
+                        .debug_selector(|| "generator".to_owned()),
+                    ),
+            )
             .child(
                 div()
                     .flex()
@@ -437,7 +458,7 @@ impl Rowbeat {
             )
     }
 
-    fn wave(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn wave(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let sample = self.editor.current_sample().clone();
         let hint = if sample.data.is_empty() {
             t(Text::EmptySample).into()
@@ -695,7 +716,7 @@ fn list_row(
 }
 
 /// The number and the name. Further samples of one instrument follow it without a number.
-fn sample_label(module: &Module, sound: Sound) -> String {
+pub(super) fn sample_label(module: &Module, sound: Sound) -> String {
     let sample = module.samples[sound.sample].name.as_str();
     let number = text::sound_number(sound.index + 1, module.kind);
     let Some(instrument) = module.instruments.get(sound.index) else {
@@ -713,7 +734,7 @@ fn sample_label(module: &Module, sound: Sound) -> String {
     }
 }
 
-fn paint_slider(part: f32, bounds: Bounds<Pixels>, window: &mut Window) {
+pub(super) fn paint_slider(part: f32, bounds: Bounds<Pixels>, window: &mut Window) {
     const RAIL: f32 = 4.0;
     let (width, middle) = (
         f32::from(bounds.size.width),

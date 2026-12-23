@@ -6,6 +6,8 @@
 use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 
+use crate::synth::Synth;
+
 /// Rows of MOD and S3M patterns and of a new one anywhere.
 pub const ROWS: usize = 64;
 pub const MAX_ROWS: usize = 256;
@@ -477,6 +479,8 @@ pub struct Sample {
     /// Values per second at the middle C, in S3M and IT.
     pub rate: u32,
     pub extra: Extra,
+    /// The settings the sound was made from, while its values are as they made them.
+    pub synth: Option<Synth>,
 }
 
 impl Default for Sample {
@@ -494,6 +498,7 @@ impl Default for Sample {
             panning: CENTRE,
             rate: MIDDLE_RATE,
             extra: Extra::default(),
+            synth: None,
         }
     }
 }

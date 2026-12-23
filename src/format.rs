@@ -42,6 +42,8 @@ pub enum FormatError {
     BadLength,
     #[error("a pattern is in use that a full order list cannot mention")]
     UnreachablePattern,
+    #[error("made by a newer version of Rowbeat")]
+    Newer,
 }
 
 /// Goes by the contents: many files are named .mod whatever they are.

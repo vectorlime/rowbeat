@@ -7,10 +7,10 @@ use std::f32::consts::TAU;
 use crate::module::{DEFAULT_CHANNELS, MAX_VOLUME, Module, Sample};
 
 /// Samples per second when played at C-2.
-const RATE: f32 = 8287.0;
+pub const RATE: f32 = 8287.0;
 const PEAK: f32 = 124.0;
 /// One-shot sounds end in silence over this many samples, without a click.
-const FADE: usize = 64;
+pub const FADE: usize = 64;
 
 /// The sounds as a module, to be chosen from like the samples of any other file.
 pub fn module() -> Module {
@@ -133,7 +133,7 @@ fn harmonics(phase: f32, count: u8, level: impl Fn(f32) -> f32) -> f32 {
 }
 
 /// Brings the loudest value to the peak. The last `loop_len` values repeat.
-fn sample(name: &str, values: Vec<f32>, loop_len: usize) -> Sample {
+pub fn sample(name: &str, values: Vec<f32>, loop_len: usize) -> Sample {
     let loudest = values.iter().fold(0.0_f32, |peak, v| peak.max(v.abs()));
     let gain = PEAK / loudest.max(f32::EPSILON);
     let data: Vec<i8> = values.iter().map(|v| (v * gain).round() as i8).collect();
@@ -148,20 +148,20 @@ fn sample(name: &str, values: Vec<f32>, loop_len: usize) -> Sample {
 }
 
 /// The same noise every time, so the sounds never change between versions of a song.
-struct Noise {
+pub struct Noise {
     state: u32,
     last: f32,
 }
 
 impl Noise {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             state: 0x9E37_79B9,
             last: 0.0,
         }
     }
 
-    fn white(&mut self) -> f32 {
+    pub fn white(&mut self) -> f32 {
         self.state ^= self.state << 13;
         self.state ^= self.state >> 17;
         self.state ^= self.state << 5;

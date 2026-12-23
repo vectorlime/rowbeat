@@ -14,6 +14,7 @@ use crate::composer::{ApiKey, ComposerError};
 use crate::editor::{Field, NoRoom};
 use crate::format::FormatError;
 use crate::module::Kind;
+use crate::synth::{Preset, Setting, Unit};
 use crate::theme::Theme;
 use crate::wave::Shape;
 
@@ -91,6 +92,7 @@ pub enum Text {
     Open,
     Save,
     SaveAs,
+    Export,
     Quit,
     Undo,
     Redo,
@@ -148,6 +150,11 @@ pub enum Text {
     Listening,
     Theme,
     Language,
+    Generator,
+    Listen,
+    SoundHint,
+    Invent,
+    Inventing,
 }
 
 /// Calls the function of the same name in the module of the current language.
@@ -171,6 +178,31 @@ pub fn shape(shape: Shape) -> &'static str {
 
 pub fn theme(theme: Theme) -> &'static str {
     localized!(theme(theme))
+}
+
+pub fn preset(preset: Preset) -> &'static str {
+    localized!(preset(preset))
+}
+
+pub fn setting(setting: Setting) -> &'static str {
+    localized!(setting(setting))
+}
+
+pub fn setting_value(setting: Setting, value: i32) -> SharedString {
+    match setting.unit() {
+        Unit::Semitones => format!("{value:+}").into(),
+        Unit::Percent => format!("{value}%").into(),
+        Unit::Milliseconds => localized!(milliseconds(value)),
+    }
+}
+
+/// Where the song for other trackers went.
+pub fn exported(path: &std::path::Path) -> String {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    localized!(exported(&name))
 }
 
 pub fn percent(value: u8) -> SharedString {
