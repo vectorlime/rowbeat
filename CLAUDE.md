@@ -4,7 +4,7 @@ A desktop application (Rust · GPUI 0.3 · cpal). Opens MOD, XM, S3M and IT, sav
 the song's tracker format, by the user's decision. WAV, MP3 and Ogg Vorbis are read into a sample
 (`src/recording.rs`); nothing is written to them.
 
-Run: `cargo run` or `cargo run -- song.mod`. Checks: `cargo clippy --all-targets`, `cargo test`,
+Run: `cargo run` or `cargo run -- song.mod`. Checks: `cargo fmt --check`, `cargo clippy --all-targets`, `cargo test`,
 after changing dependencies — `cargo deny check advisories bans` and
 `cargo about generate about.hbs -o THIRD-PARTY-LICENSES.md` (library licenses; the allowed ones are in `about.toml`).
 
@@ -46,7 +46,8 @@ after changing dependencies — `cargo deny check advisories bans` and
 - `src/theme.rs` — color themes; a new one is a `Theme` variant, a palette and a name in each language of `text`;
   a test checks readability.
 - `src/settings.rs` — the theme, listening volume and language between launches
-  (`~/Library/Application Support/rowbeat/settings.txt`). Not part of the song: no undo, the MOD does not change.
+  (`~/Library/Application Support/rowbeat/settings.txt`, outside macOS `~/.config/rowbeat/settings.txt`). Not part of
+  the song: no undo, the MOD does not change.
 - `src/composer.rs` — a request to the installed Claude Code (`claude --print`, without tools and user settings): the
   output follows the JSON schema of a `Job`: a pattern sketch or a sound design. Access is Claude Code's own login or an API key: it lives in the
   Keychain and never reaches the settings or the log. Do not accept or store subscription tokens: Anthropic's rules
